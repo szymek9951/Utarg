@@ -1,0 +1,593 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#14532d">
+<title>Licznik utargu</title>
+
+<style>
+:root {
+    --green: #14532d;
+    --bg: #f1f5f2;
+    --text: #17211b;
+    --muted: #647067;
+    --border: #dce5de;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+}
+
+header {
+    background: linear-gradient(135deg, #14532d, #15803d);
+    color: white;
+    padding: 24px 18px 28px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 26px;
+}
+
+header p {
+    margin: 7px 0 0;
+    color: #e0f2e5;
+    font-size: 14px;
+}
+
+main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+.summary {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.total {
+    background: var(--green);
+    color: white;
+    border-radius: 16px;
+    padding: 18px;
+}
+
+.caption {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.total .caption {
+    color: #dcfce7;
+}
+
+.amount {
+    font-size: 32px;
+    font-weight: 800;
+    margin-top: 4px;
+}
+
+.split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.summary-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 15px;
+}
+
+.summary-card .amount {
+    font-size: 22px;
+    color: var(--green);
+}
+
+.section {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.section h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+}
+
+.hint {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 14px;
+}
+
+.rows {
+    display: grid;
+    gap: 9px;
+}
+
+.denom-row {
+    display: grid;
+    grid-template-columns: minmax(65px, 1fr) minmax(80px, 1.2fr) minmax(80px, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    background: #f8faf8;
+    border-radius: 10px;
+}
+
+.denom {
+    font-weight: 750;
+}
+
+input {
+    width: 100%;
+    padding: 11px 9px;
+    border: 1px solid #cbd5ce;
+    border-radius: 9px;
+    background: white;
+    font-size: 16px;
+    text-align: center;
+}
+
+input:focus {
+    outline: 2px solid #86efac;
+    border-color: var(--green);
+}
+
+.line-total {
+    text-align: right;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.labels {
+    display: grid;
+    grid-template-columns: minmax(65px, 1fr) minmax(80px, 1.2fr) minmax(80px, 1fr);
+    gap: 10px;
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 16px 0 4px;
+}
+
+button {
+    border: 0;
+    border-radius: 11px;
+    padding: 13px 16px;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.reset {
+    background: #e5e7eb;
+    color: #374151;
+}
+
+.focusbtn {
+    background: #dcfce7;
+    color: #14532d;
+}
+
+#saveStatus {
+    text-align: center;
+    color: var(--green);
+    font-size: 13px;
+    margin-top: 10px;
+    font-weight: 600;
+}
+
+footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 4px 0 20px;
+}
+
+@media (min-width: 600px) {
+    .summary {
+        grid-template-columns: 1.15fr 1fr;
+    }
+
+    .actions {
+        flex-direction: row;
+    }
+
+    .actions button {
+        flex: 1;
+    }
+}
+
+@media (max-width: 360px) {
+    main {
+        padding: 10px;
+    }
+
+    .section {
+        padding: 12px;
+    }
+
+    .denom-row, .labels {
+        gap: 7px;
+    }
+
+    .amount {
+        font-size: 28px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🧾 Licznik utargu</h1>
+    <p>Wpisz ilość banknotów i monet — kwoty obliczą się automatycznie</p>
+</header>
+
+<main>
+
+<div class="summary">
+
+    <div class="total">
+        <div class="caption">Cały utarg</div>
+        <div class="amount" id="grandTotal">0,00 zł</div>
+    </div>
+
+    <div class="split">
+
+        <div class="summary-card">
+            <div class="caption">Banknoty 50 zł i większe</div>
+            <div class="amount" id="largeTotal">0,00 zł</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="caption">Reszta (20 zł i mniej)</div>
+            <div class="amount" id="restTotal">0,00 zł</div>
+        </div>
+
+    </div>
+</div>
+
+<section class="section">
+
+    <h2>Banknoty 50 zł i większe</h2>
+    <p class="hint">500 zł, 200 zł, 100 zł oraz 50 zł</p>
+
+    <div class="labels">
+        <span>Nominał</span>
+        <span>Ilość sztuk</span>
+        <span>Kwota</span>
+    </div>
+
+    <div class="rows" id="largeRows"></div>
+
+</section>
+
+<section class="section">
+
+    <h2>Reszta</h2>
+    <p class="hint">Banknoty 20 zł i 10 zł oraz monety i grosze</p>
+
+    <div class="labels">
+        <span>Nominał</span>
+        <span>Ilość sztuk</span>
+        <span>Kwota</span>
+    </div>
+
+    <div class="rows" id="restRows"></div>
+
+</section>
+
+<div class="actions">
+
+    <button class="reset" id="resetBtn">
+        🗑️ Wyczyść wszystkie pola
+    </button>
+
+    <button class="focusbtn" id="focusBtn">
+        Przejdź do pierwszego pola
+    </button>
+
+</div>
+
+<div id="saveStatus">
+    💾 Automatyczny zapis aktywny
+</div>
+
+<footer>
+    Utarg zapisuje się automatycznie w pamięci przeglądarki.
+    Nie musisz niczego zapisywać ręcznie.
+</footer>
+
+</main>
+
+<script>
+
+const STORAGE_KEY = 'licznikUtarguAutoSave';
+
+const largeDenoms = [500, 200, 100, 50];
+
+const restDenoms = [
+    20, 10, 5, 2, 1,
+    0.50, 0.20, 0.10, 0.05, 0.02, 0.01
+];
+
+const fmt = value =>
+    value.toLocaleString('pl-PL', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }) + ' zł';
+
+function labelDenom(n) {
+    if (n >= 1) {
+        return n + ' zł';
+    }
+
+    return Math.round(n * 100) + ' gr';
+}
+
+// TWORZENIE PÓL
+
+function createRows(denoms, target) {
+
+    const root = document.getElementById(target);
+
+    denoms.forEach((denom, index) => {
+
+        const row = document.createElement('div');
+        row.className = 'denom-row';
+
+        const name = document.createElement('div');
+        name.className = 'denom';
+        name.textContent = labelDenom(denom);
+
+        const input = document.createElement('input');
+
+        input.type = 'number';
+        input.min = '0';
+        input.step = '1';
+        input.inputMode = 'numeric';
+        input.placeholder = '0';
+
+        input.dataset.denom = String(denom);
+
+        if (index === 0 && target === 'largeRows') {
+            input.id = 'firstInput';
+        }
+
+        const sum = document.createElement('div');
+        sum.className = 'line-total';
+        sum.textContent = fmt(0);
+
+        row.append(name, input, sum);
+
+        root.appendChild(row);
+
+        input.addEventListener('input', () => {
+
+            if (input.value !== '' && Number(input.value) < 0) {
+                input.value = '0';
+            }
+
+            if (
+                input.value !== '' &&
+                !Number.isInteger(Number(input.value))
+            ) {
+                input.value = String(
+                    Math.floor(Number(input.value))
+                );
+            }
+
+            sum.textContent = fmt(
+                Math.max(0, Number(input.value) || 0) * denom
+            );
+
+            calculate();
+
+            // AUTOMATYCZNY ZAPIS PO KAŻDEJ ZMIANIE
+            saveData();
+
+        });
+
+    });
+
+}
+
+// OBLICZANIE UTARGU
+
+function calculate() {
+
+    let large = 0;
+    let rest = 0;
+
+    document.querySelectorAll('#largeRows input')
+        .forEach(input => {
+
+            large +=
+                Math.max(0, Number(input.value) || 0) *
+                Number(input.dataset.denom);
+
+        });
+
+    document.querySelectorAll('#restRows input')
+        .forEach(input => {
+
+            rest +=
+                Math.max(0, Number(input.value) || 0) *
+                Number(input.dataset.denom);
+
+        });
+
+    large = Math.round(large * 100) / 100;
+    rest = Math.round(rest * 100) / 100;
+
+    document.getElementById('largeTotal').textContent =
+        fmt(large);
+
+    document.getElementById('restTotal').textContent =
+        fmt(rest);
+
+    document.getElementById('grandTotal').textContent =
+        fmt(large + rest);
+
+}
+
+// AUTOMATYCZNE ZAPISYWANIE
+
+function saveData() {
+
+    const data = {};
+
+    document.querySelectorAll('input[type=number]')
+        .forEach(input => {
+
+            data[input.dataset.denom] = input.value;
+
+        });
+
+    try {
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(data)
+        );
+
+        document.getElementById('saveStatus').textContent =
+            '💾 Zapisano automatycznie';
+
+    } catch (error) {
+
+        document.getElementById('saveStatus').textContent =
+            '❌ Błąd zapisywania danych';
+
+    }
+
+}
+
+// WCZYTYWANIE ZAPISANYCH DANYCH
+
+function loadData() {
+
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+        return;
+    }
+
+    try {
+
+        const data = JSON.parse(saved);
+
+        document.querySelectorAll('input[type=number]')
+            .forEach(input => {
+
+                const denom = input.dataset.denom;
+
+                if (data[denom] !== undefined) {
+
+                    input.value = data[denom];
+
+                    const amount =
+                        Math.max(0, Number(input.value) || 0) *
+                        Number(denom);
+
+                    input.parentElement
+                        .querySelector('.line-total')
+                        .textContent = fmt(amount);
+
+                }
+
+            });
+
+        calculate();
+
+        document.getElementById('saveStatus').textContent =
+            '💾 Przywrócono ostatni utarg';
+
+    } catch (error) {
+
+        document.getElementById('saveStatus').textContent =
+            '❌ Nie udało się wczytać zapisu';
+
+    }
+
+}
+
+// URUCHOMIENIE
+
+createRows(largeDenoms, 'largeRows');
+createRows(restDenoms, 'restRows');
+
+loadData();
+
+// CZYSZCZENIE PÓL I PAMIĘCI
+
+document.getElementById('resetBtn')
+    .addEventListener('click', () => {
+
+        const confirmed = confirm(
+            'Czy na pewno chcesz wyczyścić wszystkie pola i usunąć zapisany utarg?'
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        document.querySelectorAll('input[type=number]')
+            .forEach(input => {
+
+                input.value = '';
+
+                input.parentElement
+                    .querySelector('.line-total')
+                    .textContent = fmt(0);
+
+            });
+
+        localStorage.removeItem(STORAGE_KEY);
+
+        calculate();
+
+        document.getElementById('saveStatus').textContent =
+            '🗑️ Utarg wyczyszczony';
+
+    });
+
+// PRZEJŚCIE DO PIERWSZEGO POLA
+
+document.getElementById('focusBtn')
+    .addEventListener('click', () => {
+
+        document.getElementById('firstInput').focus();
+
+    });
+
+</script>
+
+</body>
+</html>
