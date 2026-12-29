@@ -246,7 +246,7 @@ footer {
 
 <header>
     <h1>🧾 Licznik utargu</h1>
-    <p>Wpisz ilość banknotów i monet — kwoty obliczą się automatycznie</p>
+    <p>Wpisz ilość banknotów oraz łączną kwotę monet — utarg obliczy się automatycznie</p>
 </header>
 
 <main>
@@ -291,7 +291,7 @@ footer {
 <section class="section">
 
     <h2>Reszta</h2>
-    <p class="hint">Banknoty 20 zł i 10 zł oraz monety i grosze</p>
+    <p class="hint">Banknoty 20 zł i 10 zł oraz łączna kwota monet</p>
 
     <div class="labels">
         <span>Nominał</span>
@@ -300,6 +300,12 @@ footer {
     </div>
 
     <div class="rows" id="restRows"></div>
+
+    <div class="denom-row" style="margin-top: 9px;">
+        <div class="denom">Monety</div>
+        <input type="text" id="coinsAmount" inputmode="decimal" placeholder="0,00" aria-label="Łączna kwota monet w złotych">
+        <div class="line-total" id="coinsTotal">0,00 zł</div>
+    </div>
 
 </section>
 
@@ -332,10 +338,7 @@ const STORAGE_KEY = 'licznikUtarguAutoSave';
 
 const largeDenoms = [500, 200, 100, 50];
 
-const restDenoms = [
-    20, 10, 5, 2, 1,
-    0.50, 0.20, 0.10, 0.05, 0.02, 0.01
-];
+const restDenoms = [20, 10];
 
 const fmt = value =>
     value.toLocaleString('pl-PL', {
@@ -418,6 +421,23 @@ function createRows(denoms, target) {
 
 }
 
+// ZBIORCZA KWOTA MONET
+
+const coinsInput = document.getElementById('coinsAmount');
+
+function getCoinsAmount() {
+    const normalized = coinsInput.value.trim().replace(',', '.');
+    const amount = Number(normalized);
+    return normalized === '' || !Number.isFinite(amount) ? 0 : Math.max(0, amount);
+}
+
+coinsInput.addEventListener('input', () => {
+    const amount = getCoinsAmount();
+    document.getElementById('coinsTotal').textContent = fmt(amount);
+    calculate();
+    saveData();
+});
+
 // OBLICZANIE UTARGU
 
 function calculate() {
@@ -444,6 +464,9 @@ function calculate() {
         });
 
     large = Math.round(large * 100) / 100;
+    rest += getCoinsAmount();
+
+    large = Math.round(large * 100) / 100;
     rest = Math.round(rest * 100) / 100;
 
     document.getElementById('largeTotal').textContent =
@@ -463,12 +486,14 @@ function saveData() {
 
     const data = {};
 
-    document.querySelectorAll('input[type=number]')
+    document.querySelectorAll('#largeRows input, #restRows input')
         .forEach(input => {
 
             data[input.dataset.denom] = input.value;
 
         });
+
+    data.coinsAmount = coinsInput.value;
 
     try {
 
@@ -503,7 +528,7 @@ function loadData() {
 
         const data = JSON.parse(saved);
 
-        document.querySelectorAll('input[type=number]')
+        document.querySelectorAll('#largeRows input, #restRows input')
             .forEach(input => {
 
                 const denom = input.dataset.denom;
@@ -524,6 +549,18 @@ function loadData() {
 
             });
 
+        // Migracja wcześniejszych zapisów: wszystkie monety (w tym 5, 2 i 1 zł)
+        // zostają doliczone do jednego zbiorczego pola, bez utraty zapisanej kwoty.
+        const previousCoins = [5, 2, 1, 0.50, 0.20, 0.10, 0.05, 0.02, 0.01];
+        const previousCoinsTotal = previousCoins.reduce((sum, denom) =>
+            sum + (Math.max(0, Number(data[String(denom)]) || 0) * denom), 0);
+        const savedCoinsAmount = Math.max(0, Number(String(data.coinsAmount ?? '0').replace(',', '.')) || 0);
+        const migratedCoinsTotal = Math.round((savedCoinsAmount + previousCoinsTotal) * 100) / 100;
+        if (migratedCoinsTotal > 0) {
+            coinsInput.value = migratedCoinsTotal.toFixed(2).replace('.', ',');
+        }
+
+        document.getElementById('coinsTotal').textContent = fmt(getCoinsAmount());
         calculate();
 
         document.getElementById('saveStatus').textContent =
@@ -558,7 +595,7 @@ document.getElementById('resetBtn')
             return;
         }
 
-        document.querySelectorAll('input[type=number]')
+        document.querySelectorAll('#largeRows input, #restRows input')
             .forEach(input => {
 
                 input.value = '';
@@ -568,6 +605,9 @@ document.getElementById('resetBtn')
                     .textContent = fmt(0);
 
             });
+
+        coinsInput.value = '';
+        document.getElementById('coinsTotal').textContent = fmt(0);
 
         localStorage.removeItem(STORAGE_KEY);
 
