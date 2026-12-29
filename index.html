@@ -434,6 +434,7 @@ footer {
             </div>
         </div>
         <button class="transfer-btn" id="transfer50Btn">Przenieś 50 zł do utargu 50 zł i wzwyż</button>
+        <button class="close-modal" id="undoTransfer50Btn">Cofnij ostatnie przeniesienie 50 zł</button>
         <button class="close-modal" id="closeSplitModal">Zamknij</button>
     </div>
 </div>
@@ -554,6 +555,13 @@ previousCoinsInput.addEventListener('input', () => updateCoinLine(previousCoinsI
 
 // OBLICZANIE UTARGU
 
+function getCurrentRestAmount() {
+    // Odczytujemy resztę już po uwzględnieniu wcześniejszych przeniesień.
+    const textValue = document.getElementById('restTotal').textContent
+        .replace(/[^0-9,.-]/g, '').replace(',', '.');
+    return Math.max(0, Math.round((Number(textValue) || 0) * 100) / 100);
+}
+
 function calculate() {
 
     let large = 0;
@@ -583,8 +591,10 @@ function calculate() {
     large = Math.round(large * 100) / 100;
     rest = Math.round(rest * 100) / 100;
 
-    const displayedLarge = Math.round((large + transferAdjustment) * 100) / 100;
-    const displayedRest = Math.round((rest - transferAdjustment) * 100) / 100;
+    const safeAdjustment = Math.min(Math.max(0, transferAdjustment), rest);
+    transferAdjustment = safeAdjustment;
+    const displayedLarge = Math.max(0, Math.round((large + safeAdjustment) * 100) / 100);
+    const displayedRest = Math.max(0, Math.round((rest - safeAdjustment) * 100) / 100);
 
     document.getElementById('largeTotal').textContent = fmt(displayedLarge);
     document.getElementById('restTotal').textContent = fmt(displayedRest);
@@ -592,6 +602,8 @@ function calculate() {
 
     document.getElementById('modalLargeTotal').textContent = fmt(displayedLarge);
     document.getElementById('modalRestTotal').textContent = fmt(displayedRest);
+    document.getElementById('transfer50Btn').disabled = displayedRest < 50;
+    document.getElementById('undoTransfer50Btn').disabled = transferAdjustment < 50;
 
 }
 
@@ -775,8 +787,20 @@ splitModal.addEventListener('click', event => {
 });
 
 document.getElementById('transfer50Btn').addEventListener('click', () => {
-    // Kwota zostaje przeniesiona między sekcjami; cały utarg się nie zmienia.
+    // Nie pozwól przenieść więcej niż wynosi aktualna reszta.
+    const restAmount = getCurrentRestAmount();
+    if (restAmount < 50) return;
+
     transferAdjustment += 50;
+    calculate();
+    saveData();
+});
+
+document.getElementById('undoTransfer50Btn').addEventListener('click', () => {
+    // Cofnij ostatnie przeniesienie 50 zł, jeśli takie wykonano.
+    if (transferAdjustment < 50) return;
+
+    transferAdjustment -= 50;
     calculate();
     saveData();
 });
