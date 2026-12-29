@@ -179,6 +179,20 @@ main {
     color: #374151;
 }
 
+.undo-transfer-btn {
+    width: 100%;
+    margin-top: 9px;
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #fed7aa;
+}
+
+.undo-transfer-btn:disabled,
+.transfer-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
 .section {
     background: white;
     border: 1px solid var(--border);
@@ -434,7 +448,7 @@ footer {
             </div>
         </div>
         <button class="transfer-btn" id="transfer50Btn">Przenieś 50 zł do utargu 50 zł i wzwyż</button>
-        <button class="close-modal" id="undoTransfer50Btn">Cofnij ostatnie przeniesienie 50 zł</button>
+        <button class="undo-transfer-btn" id="undoTransfer50Btn" type="button" disabled>↶ Cofnij ostatnie przeniesienie 50 zł</button>
         <button class="close-modal" id="closeSplitModal">Zamknij</button>
     </div>
 </div>
@@ -591,7 +605,10 @@ function calculate() {
     large = Math.round(large * 100) / 100;
     rest = Math.round(rest * 100) / 100;
 
-    const safeAdjustment = Math.min(Math.max(0, transferAdjustment), rest);
+    // Przeniesienie odbywa się wyłącznie pełnymi krokami po 50 zł.
+    // Jeśli użytkownik zmniejszy później resztę, nie dopuść do wartości ujemnej.
+    const maxTransfer = Math.floor(rest / 50) * 50;
+    const safeAdjustment = Math.min(Math.max(0, transferAdjustment), maxTransfer);
     transferAdjustment = safeAdjustment;
     const displayedLarge = Math.max(0, Math.round((large + safeAdjustment) * 100) / 100);
     const displayedRest = Math.max(0, Math.round((rest - safeAdjustment) * 100) / 100);
@@ -797,10 +814,10 @@ document.getElementById('transfer50Btn').addEventListener('click', () => {
 });
 
 document.getElementById('undoTransfer50Btn').addEventListener('click', () => {
-    // Cofnij ostatnie przeniesienie 50 zł, jeśli takie wykonano.
+    // Cofnij dokładnie jedno ostatnie przeniesienie 50 zł.
     if (transferAdjustment < 50) return;
 
-    transferAdjustment -= 50;
+    transferAdjustment = Math.max(0, transferAdjustment - 50);
     calculate();
     saveData();
 });
