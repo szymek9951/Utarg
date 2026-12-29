@@ -98,6 +98,87 @@ main {
     color: var(--green);
 }
 
+.summary-card {
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.summary-card:active {
+    transform: scale(.98);
+}
+
+.modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(15, 23, 42, .55);
+    padding: 18px;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-backdrop.open {
+    display: flex;
+}
+
+.modal {
+    width: min(100%, 520px);
+    background: white;
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+}
+
+.modal h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+}
+
+.modal-hint {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.modal-tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.modal-tile {
+    min-width: 0;
+    background: #f8faf8;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 14px 10px;
+}
+
+.modal-tile .caption {
+    min-height: 36px;
+    font-size: 12px;
+}
+
+.modal-tile .amount {
+    font-size: clamp(17px, 5vw, 22px);
+    overflow-wrap: anywhere;
+}
+
+.transfer-btn {
+    width: 100%;
+    margin-top: 16px;
+    background: var(--green);
+    color: white;
+}
+
+.close-modal {
+    width: 100%;
+    margin-top: 9px;
+    background: #e5e7eb;
+    color: #374151;
+}
+
 .section {
     background: white;
     border: 1px solid var(--border);
@@ -260,12 +341,12 @@ footer {
 
     <div class="split">
 
-        <div class="summary-card">
-            <div class="caption">Banknoty 50 zł i większe</div>
+        <div class="summary-card" id="largeSummaryCard" role="button" tabindex="0" aria-label="Otwórz podział utargu">
+            <div class="caption">Utarg 50 zł i większe</div>
             <div class="amount" id="largeTotal">0,00 zł</div>
         </div>
 
-        <div class="summary-card">
+        <div class="summary-card" id="restSummaryCard" role="button" tabindex="0" aria-label="Otwórz podział utargu">
             <div class="caption">Reszta (20 zł i mniej)</div>
             <div class="amount" id="restTotal">0,00 zł</div>
         </div>
@@ -307,6 +388,12 @@ footer {
         <div class="line-total" id="coinsTotal">0,00 zł</div>
     </div>
 
+    <div class="denom-row" style="margin-top: 9px;">
+        <div class="denom">Monety z poprzedniego dnia</div>
+        <input type="text" id="previousCoinsAmount" inputmode="decimal" placeholder="0,00" aria-label="Monety z poprzedniego dnia w złotych">
+        <div class="line-total" id="previousCoinsTotal">0,00 zł</div>
+    </div>
+
 </section>
 
 <div class="actions">
@@ -331,6 +418,25 @@ footer {
 </footer>
 
 </main>
+
+<div class="modal-backdrop" id="splitModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="splitModalTitle">
+        <h2 id="splitModalTitle">Podział utargu</h2>
+        <p class="modal-hint">Przenoś kwotę między obiema sekcjami przyciskiem poniżej.</p>
+        <div class="modal-tiles">
+            <div class="modal-tile">
+                <div class="caption">Utarg 50 zł i wzwyż</div>
+                <div class="amount" id="modalLargeTotal">0,00 zł</div>
+            </div>
+            <div class="modal-tile">
+                <div class="caption">Reszta (20 zł i w dół)</div>
+                <div class="amount" id="modalRestTotal">0,00 zł</div>
+            </div>
+        </div>
+        <button class="transfer-btn" id="transfer50Btn">Przenieś 50 zł do utargu 50 zł i wzwyż</button>
+        <button class="close-modal" id="closeSplitModal">Zamknij</button>
+    </div>
+</div>
 
 <script>
 
@@ -424,19 +530,27 @@ function createRows(denoms, target) {
 // ZBIORCZA KWOTA MONET
 
 const coinsInput = document.getElementById('coinsAmount');
+const previousCoinsInput = document.getElementById('previousCoinsAmount');
+let transferAdjustment = 0;
 
-function getCoinsAmount() {
-    const normalized = coinsInput.value.trim().replace(',', '.');
+function parseMoneyInput(input) {
+    const normalized = input.value.trim().replace(',', '.');
     const amount = Number(normalized);
     return normalized === '' || !Number.isFinite(amount) ? 0 : Math.max(0, amount);
 }
 
-coinsInput.addEventListener('input', () => {
-    const amount = getCoinsAmount();
-    document.getElementById('coinsTotal').textContent = fmt(amount);
+function getCoinsAmount() {
+    return parseMoneyInput(coinsInput) + parseMoneyInput(previousCoinsInput);
+}
+
+function updateCoinLine(input, totalId) {
+    document.getElementById(totalId).textContent = fmt(parseMoneyInput(input));
     calculate();
     saveData();
-});
+}
+
+coinsInput.addEventListener('input', () => updateCoinLine(coinsInput, 'coinsTotal'));
+previousCoinsInput.addEventListener('input', () => updateCoinLine(previousCoinsInput, 'previousCoinsTotal'));
 
 // OBLICZANIE UTARGU
 
@@ -469,14 +583,15 @@ function calculate() {
     large = Math.round(large * 100) / 100;
     rest = Math.round(rest * 100) / 100;
 
-    document.getElementById('largeTotal').textContent =
-        fmt(large);
+    const displayedLarge = Math.round((large + transferAdjustment) * 100) / 100;
+    const displayedRest = Math.round((rest - transferAdjustment) * 100) / 100;
 
-    document.getElementById('restTotal').textContent =
-        fmt(rest);
+    document.getElementById('largeTotal').textContent = fmt(displayedLarge);
+    document.getElementById('restTotal').textContent = fmt(displayedRest);
+    document.getElementById('grandTotal').textContent = fmt(large + rest);
 
-    document.getElementById('grandTotal').textContent =
-        fmt(large + rest);
+    document.getElementById('modalLargeTotal').textContent = fmt(displayedLarge);
+    document.getElementById('modalRestTotal').textContent = fmt(displayedRest);
 
 }
 
@@ -494,6 +609,8 @@ function saveData() {
         });
 
     data.coinsAmount = coinsInput.value;
+    data.previousCoinsAmount = previousCoinsInput.value;
+    data.transferAdjustment = transferAdjustment;
 
     try {
 
@@ -560,7 +677,12 @@ function loadData() {
             coinsInput.value = migratedCoinsTotal.toFixed(2).replace('.', ',');
         }
 
-        document.getElementById('coinsTotal').textContent = fmt(getCoinsAmount());
+        coinsInput.value = data.coinsAmount ?? '';
+        previousCoinsInput.value = data.previousCoinsAmount ?? '';
+        transferAdjustment = Number(data.transferAdjustment) || 0;
+
+        document.getElementById('coinsTotal').textContent = fmt(parseMoneyInput(coinsInput));
+        document.getElementById('previousCoinsTotal').textContent = fmt(parseMoneyInput(previousCoinsInput));
         calculate();
 
         document.getElementById('saveStatus').textContent =
@@ -607,7 +729,10 @@ document.getElementById('resetBtn')
             });
 
         coinsInput.value = '';
+        previousCoinsInput.value = '';
         document.getElementById('coinsTotal').textContent = fmt(0);
+        document.getElementById('previousCoinsTotal').textContent = fmt(0);
+        transferAdjustment = 0;
 
         localStorage.removeItem(STORAGE_KEY);
 
@@ -617,6 +742,50 @@ document.getElementById('resetBtn')
             '🗑️ Utarg wyczyszczony';
 
     });
+
+// OKNO PODZIAŁU UTARGU I PRZENOSZENIE 50 ZŁ
+
+const splitModal = document.getElementById('splitModal');
+
+function openSplitModal() {
+    calculate();
+    splitModal.classList.add('open');
+    splitModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeSplitModal() {
+    splitModal.classList.remove('open');
+    splitModal.setAttribute('aria-hidden', 'true');
+}
+
+['largeSummaryCard', 'restSummaryCard'].forEach(id => {
+    const card = document.getElementById(id);
+    card.addEventListener('click', openSplitModal);
+    card.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openSplitModal();
+        }
+    });
+});
+
+document.getElementById('closeSplitModal').addEventListener('click', closeSplitModal);
+splitModal.addEventListener('click', event => {
+    if (event.target === splitModal) closeSplitModal();
+});
+
+document.getElementById('transfer50Btn').addEventListener('click', () => {
+    // Kwota zostaje przeniesiona między sekcjami; cały utarg się nie zmienia.
+    transferAdjustment += 50;
+    calculate();
+    saveData();
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && splitModal.classList.contains('open')) {
+        closeSplitModal();
+    }
+});
 
 // PRZEJŚCIE DO PIERWSZEGO POLA
 
