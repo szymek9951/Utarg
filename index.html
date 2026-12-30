@@ -645,6 +645,15 @@ function updateCoinLine(input, totalId) {
 coinsInput.addEventListener('input', () => updateCoinLine(coinsInput, 'coinsTotal'));
 previousCoinsInput.addEventListener('input', () => updateCoinLine(previousCoinsInput, 'previousCoinsTotal'));
 
+// Dodatkowe zabezpieczenie zapisu: zapis także po opuszczeniu pola
+// i przy zamykaniu/odświeżaniu strony.
+document.querySelectorAll('#largeRows input, #restRows input').forEach(input => {
+    input.addEventListener('change', saveData);
+});
+coinsInput.addEventListener('change', saveData);
+previousCoinsInput.addEventListener('change', saveData);
+window.addEventListener('pagehide', saveData);
+
 // OBLICZANIE UTARGU
 
 function getCurrentRestAmount() {
@@ -751,15 +760,21 @@ function saveData() {
 
 function loadData() {
 
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (!saved) {
-        return;
-    }
-
     try {
+        // Odczyt wykonujemy w bloku try, ponieważ przeglądarka może
+        // zablokować dostęp do pamięci lokalnej (np. w niektórych trybach).
+        const saved = localStorage.getItem(STORAGE_KEY);
+
+        if (!saved) {
+            document.getElementById('saveStatus').textContent =
+                '💾 Automatyczny zapis aktywny';
+            return;
+        }
 
         const data = JSON.parse(saved);
+        if (!data || typeof data !== 'object') {
+            throw new Error('Nieprawidłowy format zapisu');
+        }
 
         document.querySelectorAll('#largeRows input, #restRows input')
             .forEach(input => {
@@ -789,12 +804,17 @@ function loadData() {
             sum + (Math.max(0, Number(data[String(denom)]) || 0) * denom), 0);
         const savedCoinsAmount = Math.max(0, Number(String(data.coinsAmount ?? '0').replace(',', '.')) || 0);
         const migratedCoinsTotal = Math.round((savedCoinsAmount + previousCoinsTotal) * 100) / 100;
-        if (migratedCoinsTotal > 0) {
-            coinsInput.value = migratedCoinsTotal.toFixed(2).replace('.', ',');
+        // Jeśli zapis zawierał starsze osobne nominały monet, zachowaj
+        // ich sumę. W przeciwnym razie wczytaj obecne pola zbiorcze.
+        if (data.coinsAmount !== undefined || data.previousCoinsAmount !== undefined) {
+            coinsInput.value = data.coinsAmount ?? '';
+            previousCoinsInput.value = data.previousCoinsAmount ?? '';
+        } else {
+            coinsInput.value = migratedCoinsTotal > 0
+                ? migratedCoinsTotal.toFixed(2).replace('.', ',')
+                : '';
+            previousCoinsInput.value = '';
         }
-
-        coinsInput.value = data.coinsAmount ?? '';
-        previousCoinsInput.value = data.previousCoinsAmount ?? '';
         transferAdjustment = Number(data.transferAdjustment) || 0;
 
         document.getElementById('coinsTotal').textContent = fmt(parseMoneyInput(coinsInput));
