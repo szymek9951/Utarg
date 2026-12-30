@@ -653,6 +653,9 @@ document.querySelectorAll('#largeRows input, #restRows input').forEach(input => 
 coinsInput.addEventListener('change', saveData);
 previousCoinsInput.addEventListener('change', saveData);
 window.addEventListener('pagehide', saveData);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveData();
+});
 
 // OBLICZANIE UTARGU
 
@@ -789,7 +792,9 @@ function loadData() {
                         Math.max(0, Number(input.value) || 0) *
                         Number(denom);
 
-                    input.parentElement
+                    // Pole ilości znajduje się teraz wewnątrz .quantity-control,
+                    // dlatego sumy szukamy w całym wierszu nominału.
+                    input.closest('.denom-row')
                         .querySelector('.line-total')
                         .textContent = fmt(amount);
 
