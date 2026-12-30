@@ -745,37 +745,45 @@ function calculate() {
 
 function saveData() {
 
-    const data = {};
+    const inputs = Array.from(
+        document.querySelectorAll('#largeRows input, #restRows input')
+    );
 
-    document.querySelectorAll('#largeRows input, #restRows input')
-        .forEach(input => {
-
-            data[input.dataset.denom] = input.value;
-
-        });
-
-    data.coinsAmount = coinsInput.value;
-    data.previousCoinsAmount = previousCoinsInput.value;
-    data.transferAdjustment = transferAdjustment;
-    data.customTransferHistory = customTransferHistory;
+    // Nie zapisuj pustego formularza. Zdarzenia pagehide i visibilitychange
+    // mogą wywołać automatyczny zapis także bezpośrednio po resecie.
+    const hasDenominationValue = inputs.some(input => Number(input.value) > 0);
+    const hasOtherValue =
+        parseMoneyInput(coinsInput) > 0 ||
+        parseMoneyInput(previousCoinsInput) > 0 ||
+        Number(transferAdjustment) > 0 ||
+        customTransferHistory.length > 0;
 
     try {
+        if (!hasDenominationValue && !hasOtherValue) {
+            localStorage.removeItem(STORAGE_KEY);
+            document.getElementById('saveStatus').textContent =
+                '🗑️ Brak zapisanego utargu';
+            return;
+        }
 
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(data)
-        );
+        const data = {};
+        inputs.forEach(input => {
+            data[input.dataset.denom] = input.value;
+        });
 
+        data.coinsAmount = coinsInput.value;
+        data.previousCoinsAmount = previousCoinsInput.value;
+        data.transferAdjustment = transferAdjustment;
+        data.customTransferHistory = customTransferHistory;
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         document.getElementById('saveStatus').textContent =
             '💾 Zapisano automatycznie';
 
     } catch (error) {
-
         document.getElementById('saveStatus').textContent =
             '❌ Błąd zapisywania danych';
-
     }
-
 }
 
 // WCZYTYWANIE ZAPISANYCH DANYCH
@@ -913,7 +921,16 @@ document.getElementById('resetBtn')
         }
 
         calculate();
-        saveData();
+
+        // Usuń zapis także po przeliczeniu widoku. Pusty formularz
+        // pozostanie niezapisany do czasu wpisania nowej kwoty.
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch (error) {
+            document.getElementById('saveStatus').textContent =
+                '❌ Nie udało się usunąć zapisu';
+            return;
+        }
 
         document.getElementById('saveStatus').textContent =
             '🗑️ Utarg wyczyszczony';
