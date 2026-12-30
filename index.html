@@ -193,6 +193,21 @@ main {
     cursor: not-allowed;
 }
 
+.custom-transfer {
+    display: none;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #f8faf8;
+}
+.custom-transfer.visible { display: block; }
+.custom-transfer label { display: block; margin-bottom: 8px; font-size: 13px; }
+.custom-transfer input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.custom-transfer-btn, .undo-custom-transfer-btn { width: 100%; }
+.undo-custom-transfer-btn { margin-top: 8px; background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+.undo-custom-transfer-btn:disabled { opacity: .45; cursor: not-allowed; }
+
 .section {
     background: white;
     border: 1px solid var(--border);
@@ -495,6 +510,7 @@ footer {
             <input id="customTransferAmount" type="text" inputmode="decimal" placeholder="Np. 25,50">
             <button class="custom-transfer-btn" id="customTransferBtn" type="button" disabled>Przenieś wpisaną kwotę</button>
         </div>
+        <button class="undo-custom-transfer-btn" id="undoCustomTransferBtn" type="button" disabled>↶ Cofnij ostatnie przeniesienie wpisanej kwoty</button>
         <button class="close-modal" id="closeSplitModal">Zamknij</button>
     </div>
 </div>
@@ -625,6 +641,7 @@ function createRows(denoms, target) {
 const coinsInput = document.getElementById('coinsAmount');
 const previousCoinsInput = document.getElementById('previousCoinsAmount');
 let transferAdjustment = 0;
+let customTransferHistory = [];
 
 function parseMoneyInput(input) {
     const normalized = input.value.trim().replace(',', '.');
@@ -712,6 +729,7 @@ function calculate() {
     document.getElementById('transferredAmount').textContent = 'Dodano przez przeniesienie: ' + fmt(transferAdjustment);
     document.getElementById('transfer50Btn').disabled = displayedRest < 50;
     document.getElementById('undoTransfer50Btn').disabled = transferAdjustment < 50;
+    document.getElementById('undoCustomTransferBtn').disabled = customTransferHistory.length === 0;
 
     const customBox = document.getElementById('customTransferBox');
     const customInput = document.getElementById('customTransferAmount');
@@ -739,6 +757,7 @@ function saveData() {
     data.coinsAmount = coinsInput.value;
     data.previousCoinsAmount = previousCoinsInput.value;
     data.transferAdjustment = transferAdjustment;
+    data.customTransferHistory = customTransferHistory;
 
     try {
 
@@ -821,6 +840,9 @@ function loadData() {
             previousCoinsInput.value = '';
         }
         transferAdjustment = Number(data.transferAdjustment) || 0;
+        customTransferHistory = Array.isArray(data.customTransferHistory)
+            ? data.customTransferHistory.map(Number).filter(value => Number.isFinite(value) && value > 0)
+            : [];
 
         document.getElementById('coinsTotal').textContent = fmt(parseMoneyInput(coinsInput));
         document.getElementById('previousCoinsTotal').textContent = fmt(parseMoneyInput(previousCoinsInput));
@@ -873,11 +895,25 @@ document.getElementById('resetBtn')
         previousCoinsInput.value = '';
         document.getElementById('coinsTotal').textContent = fmt(0);
         document.getElementById('previousCoinsTotal').textContent = fmt(0);
-        transferAdjustment = 0;
 
-        localStorage.removeItem(STORAGE_KEY);
+        // Resetuj również stan przeniesień, aby nie został odtworzony
+        // po kolejnym uruchomieniu aplikacji.
+        transferAdjustment = 0;
+        customTransferHistory = [];
+        const customTransferInput = document.getElementById('customTransferAmount');
+        if (customTransferInput) customTransferInput.value = '';
+
+        // Usuń zapis i zapisz pusty stan. Dzięki temu późniejszy zapis
+        // wykonywany przy zamykaniu/ukrywaniu strony nie przywróci starych danych.
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch (error) {
+            // calculate() i komunikat poniżej nadal odświeżą widok;
+            // status zapisu poinformuje użytkownika o ewentualnym problemie.
+        }
 
         calculate();
+        saveData();
 
         document.getElementById('saveStatus').textContent =
             '🗑️ Utarg wyczyszczony';
@@ -943,7 +979,17 @@ document.getElementById('customTransferBtn').addEventListener('click', () => {
     if (!Number.isFinite(amount) || amount <= 0 || amount > restAmount) return;
 
     transferAdjustment = Math.round((transferAdjustment + amount) * 100) / 100;
+    customTransferHistory.push(Math.round(amount * 100) / 100);
     input.value = '';
+    calculate();
+    saveData();
+});
+
+document.getElementById('undoCustomTransferBtn').addEventListener('click', () => {
+    if (customTransferHistory.length === 0) return;
+
+    const lastAmount = customTransferHistory.pop();
+    transferAdjustment = Math.max(0, Math.round((transferAdjustment - lastAmount) * 100) / 100);
     calculate();
     saveData();
 });
