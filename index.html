@@ -231,6 +231,46 @@ main {
     font-weight: 750;
 }
 
+.quantity-control {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) 34px;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.quantity-control input {
+    min-width: 0;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.quantity-btn {
+    width: 34px;
+    height: 40px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #bbd2c1;
+    border-radius: 8px;
+    background: #e8f3eb;
+    color: #14532d;
+    font-size: 22px;
+    font-weight: 750;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.quantity-btn:active {
+    background: #cde7d4;
+}
+
+.quantity-btn:focus-visible {
+    outline: 2px solid #15803d;
+    outline-offset: 2px;
+}
+
 input {
     width: 100%;
     padding: 11px 9px;
@@ -514,9 +554,41 @@ function createRows(denoms, target) {
         sum.className = 'line-total';
         sum.textContent = fmt(0);
 
-        row.append(name, input, sum);
+        const quantityControl = document.createElement('div');
+        quantityControl.className = 'quantity-control';
+
+        const minusButton = document.createElement('button');
+        minusButton.type = 'button';
+        minusButton.className = 'quantity-btn';
+        minusButton.textContent = '−';
+        minusButton.setAttribute('aria-label', 'Zmniejsz liczbę sztuk ' + labelDenom(denom));
+
+        const plusButton = document.createElement('button');
+        plusButton.type = 'button';
+        plusButton.className = 'quantity-btn';
+        plusButton.textContent = '+';
+        plusButton.setAttribute('aria-label', 'Zwiększ liczbę sztuk ' + labelDenom(denom));
+
+        quantityControl.append(minusButton, input, plusButton);
+        row.append(name, quantityControl, sum);
 
         root.appendChild(row);
+
+        // Przyciski zmieniają ilość o jedną sztukę i uruchamiają ten sam zapis/obliczenia.
+        minusButton.addEventListener('click', () => {
+            input.value = String(Math.max(0, (Number(input.value) || 0) - 1));
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        plusButton.addEventListener('click', () => {
+            input.value = String((Number(input.value) || 0) + 1);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        // Zablokuj zmianę wartości pola number kółkiem myszy.
+        input.addEventListener('wheel', event => {
+            event.preventDefault();
+        }, { passive: false });
 
         input.addEventListener('input', () => {
 
