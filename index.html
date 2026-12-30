@@ -441,6 +441,7 @@ footer {
             <div class="modal-tile">
                 <div class="caption">Utarg 50 zł i wzwyż</div>
                 <div class="amount" id="modalLargeTotal">0,00 zł</div>
+                <div class="transferred-note" id="transferredAmount">Dodano przez przeniesienie: 0,00 zł</div>
             </div>
             <div class="modal-tile">
                 <div class="caption">Reszta (20 zł i w dół)</div>
@@ -449,6 +450,11 @@ footer {
         </div>
         <button class="transfer-btn" id="transfer50Btn">Przenieś 50 zł do utargu 50 zł i wzwyż</button>
         <button class="undo-transfer-btn" id="undoTransfer50Btn" type="button" disabled>↶ Cofnij ostatnie przeniesienie 50 zł</button>
+        <div class="custom-transfer" id="customTransferBox">
+            <label for="customTransferAmount">Zostało mniej niż 50 zł. Wpisz kwotę do przeniesienia:</label>
+            <input id="customTransferAmount" type="text" inputmode="decimal" placeholder="Np. 25,50">
+            <button class="custom-transfer-btn" id="customTransferBtn" type="button" disabled>Przenieś wpisaną kwotę</button>
+        </div>
         <button class="close-modal" id="closeSplitModal">Zamknij</button>
     </div>
 </div>
@@ -607,7 +613,7 @@ function calculate() {
 
     // Przeniesienie odbywa się wyłącznie pełnymi krokami po 50 zł.
     // Jeśli użytkownik zmniejszy później resztę, nie dopuść do wartości ujemnej.
-    const maxTransfer = Math.floor(rest / 50) * 50;
+    const maxTransfer = Math.round(rest * 100) / 100;
     const safeAdjustment = Math.min(Math.max(0, transferAdjustment), maxTransfer);
     transferAdjustment = safeAdjustment;
     const displayedLarge = Math.max(0, Math.round((large + safeAdjustment) * 100) / 100);
@@ -619,8 +625,17 @@ function calculate() {
 
     document.getElementById('modalLargeTotal').textContent = fmt(displayedLarge);
     document.getElementById('modalRestTotal').textContent = fmt(displayedRest);
+    document.getElementById('transferredAmount').textContent = 'Dodano przez przeniesienie: ' + fmt(transferAdjustment);
     document.getElementById('transfer50Btn').disabled = displayedRest < 50;
     document.getElementById('undoTransfer50Btn').disabled = transferAdjustment < 50;
+
+    const customBox = document.getElementById('customTransferBox');
+    const customInput = document.getElementById('customTransferAmount');
+    customBox.classList.toggle('visible', displayedRest < 50);
+    customInput.max = displayedRest.toFixed(2);
+    const customAmount = Number(String(customInput.value).replace(',', '.'));
+    document.getElementById('customTransferBtn').disabled =
+        !(Number.isFinite(customAmount) && customAmount > 0 && customAmount <= displayedRest);
 
 }
 
@@ -814,10 +829,24 @@ document.getElementById('transfer50Btn').addEventListener('click', () => {
 });
 
 document.getElementById('undoTransfer50Btn').addEventListener('click', () => {
-    // Cofnij dokładnie jedno ostatnie przeniesienie 50 zł.
+    // Cofnij dokładnie jedno przeniesienie 50 zł.
     if (transferAdjustment < 50) return;
 
-    transferAdjustment = Math.max(0, transferAdjustment - 50);
+    transferAdjustment = Math.max(0, Math.round((transferAdjustment - 50) * 100) / 100);
+    calculate();
+    saveData();
+});
+
+document.getElementById('customTransferAmount').addEventListener('input', calculate);
+document.getElementById('customTransferBtn').addEventListener('click', () => {
+    const input = document.getElementById('customTransferAmount');
+    const amount = Number(String(input.value).trim().replace(',', '.'));
+    const restAmount = getCurrentRestAmount();
+
+    if (!Number.isFinite(amount) || amount <= 0 || amount > restAmount) return;
+
+    transferAdjustment = Math.round((transferAdjustment + amount) * 100) / 100;
+    input.value = '';
     calculate();
     saveData();
 });
