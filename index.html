@@ -893,7 +893,7 @@ document.getElementById('resetBtn')
 
                 input.value = '';
 
-                input.parentElement
+                input.closest('.denom-row')
                     .querySelector('.line-total')
                     .textContent = fmt(0);
 
